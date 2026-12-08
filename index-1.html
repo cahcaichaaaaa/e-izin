@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <h1>I Am Live</h1>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem E-Izin & Gate Pass Siswa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f1f5f9;
+    }
+
+
+    /* Gaya khusus saat mencetak kartu Gate Pass */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-pass, #printable-pass * {
+        visibility: visible;
+      }
+      #printable-pass {
+        position: fixed;
+        left: 50%;
+        top: 20px;
+        transform: translateX(-50%);
+        width: 380px;
+        box-shadow: none !important;
+        border: 2px solid #1e3a8a !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+
+    .pass-ticket {
+      background-image: radial-gradient(circle at 0 50%, transparent 12px, #ffffff 13px),
+                        radial-gradient(circle at 100% 50%, transparent 12px, #ffffff 13px);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="bg-blue-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+        <div class="flex items-center gap-3">
+          <div class="bg-blue-700/80 p-2 rounded-xl border border-blue-500/40">
+            <i data-lucide="shield-check" class="w-6 h-6 text-sky-300"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-lg tracking-tight leading-tight">E-IZIN & GATE PASS</h1>
+            <p class="text-xs text-blue-200">Sistem Manajemen Perizinan Keluar Lingkungan Sekolah</p>
+          </div>
+        </div>
+
+        <!-- Tab Navigasi -->
+        <nav class="flex flex-wrap gap-1.5 bg-blue-950/60 p-1.5 rounded-xl border border-blue-800/60">
+          <button onclick="switchTab('siswa')" id="tab-siswa" class="nav-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-blue-600 text-white shadow-sm">
+            <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+            <span>Pengajuan (Siswa)</span>
+          </button>
+          <button onclick="switchTab('piket')" id="tab-piket" class="nav-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-blue-200 hover:text-white hover:bg-blue-800/50 transition relative">
+            <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+            <span>Panel Guru Piket</span>
+            <span id="badge-pending" class="ml-1 bg-amber-500 text-slate-950 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+          <button onclick="switchTab('gatepass')" id="tab-gatepass" class="nav-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-blue-200 hover:text-white hover:bg-blue-800/50 transition">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+            <span>Gate Pass & Satpam</span>
+          </button>
+          <button onclick="switchTab('rekap')" id="tab-rekap" class="nav-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-blue-200 hover:text-white hover:bg-blue-800/50 transition">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            <span>Rekap & Laporan</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== TAB 1: PENGAJUAN SISWA ==================== -->
+    <section id="view-siswa" class="tab-view grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Form Pengajuan -->
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="border-b border-slate-100 pb-4 mb-5 flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Formulir Permohonan Izin Keluar</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Isi data dengan lengkap untuk diteruskan ke Guru Piket.</p>
+          </div>
+          <span class="text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full border border-blue-200" id="current-date-badge"></span>
+        </div>
+
+        <form id="form-izin" onsubmit="submitIzin(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Siswa *</label>
+              <input type="text" id="input-nama" required placeholder="Contoh: Ahmad Fauzan" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">NIS / NISN *</label>
+              <input type="text" id="input-nis" required placeholder="Contoh: 20241045" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas *</label>
+              <select id="input-kelas" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">-- Pilih Kelas --</option>
+                <option value="X E-1">X E-1</option>
+                <option value="X E-2">X E-2</option>
+                <option value="X E-3">X E-3</option>
+                <option value="XI F-1">XI F-1</option>
+                <option value="XI F-2">XI F-2</option>
+                <option value="XI F-3">XI F-3</option>
+                <option value="XII F-1">XII F-1</option>
+                <option value="XII F-2">XII F-2</option>
+                <option value="XII F-3">XII F-3</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori Keperluan *</label>
+              <select id="input-kategori" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="Sakit / Berobat">Sakit / Berobat ke Klinik/RS</option>
+                <option value="Urusan Keluarga">Urusan Keluarga Mendesak</option>
+                <option value="Dispensasi Lomba/Kegiatan">Dispensasi Lomba / Tugas Sekolah</option>
+                <option value="Perlengkapan Sekolah">Mengambil Perlengkapan / Tugas Tertinggal</option>
+                <option value="Lainnya">Keperluan Lainnya</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Keluar *</label>
+              <input type="time" id="input-jam-keluar" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-semibold text-slate-700">Estimasi Kembali</label>
+                <label class="inline-flex items-center gap-1.5 text-xs text-blue-700 font-medium cursor-pointer">
+                  <input type="checkbox" id="check-pulang" onchange="togglePulang()" class="rounded text-blue-600 focus:ring-blue-500">
+                  <span>Pulang (Tidak Kembali)</span>
+                </label>
+              </div>
+              <input type="time" id="input-jam-kembali" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-400" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">No. HP Orang Tua / Wali (untuk Konfirmasi) *</label>
+            <input type="tel" id="input-hp" required placeholder="Contoh: 081234567890" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / Alasan Rinci *</label>
+            <textarea id="input-alasan" rows="3" required placeholder="Jelaskan alasan izin secara jujur dan jelas..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          </div>
+
+          <div class="pt-2">
+            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>Kirim Permohonan E-Izin</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Panel Info & Status Pengajuan Terakhir -->
+      <div class="lg:col-span-5 space-y-6">
+        <!-- Kartu Tiket Terbaru Siswa -->
+        <div id="latest-ticket-box" class="hidden bg-gradient-to-br from-blue-900 to-blue-800 text-white rounded-2xl p-6 shadow-md border border-blue-700">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs uppercase tracking-wider font-bold text-sky-300">Tiket Pengajuan Berhasil</span>
+            <span class="bg-amber-400 text-slate-950 text-[11px] font-bold px-2.5 py-0.5 rounded-full">Menunggu Piket</span>
+          </div>
+          <p class="text-sm text-blue-100 mb-3">Tunjukkan kode tiket ini kepada Guru Piket untuk proses verifikasi:</p>
+          <div class="bg-blue-950/70 border border-blue-600/50 rounded-xl p-3.5 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] text-blue-300">KODE TIKET</p>
+              <p id="latest-ticket-code" class="text-xl font-extrabold tracking-wider font-mono text-white">IZN-0000</p>
+            </div>
+            <button onclick="copyLatestCode()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Salin</span>
+            </button>
+          </div>
+          <button onclick="switchTab('piket')" class="mt-4 w-full text-center text-xs font-semibold text-sky-300 hover:text-white underline">
+            Buka Panel Guru Piket untuk simulasi persetujuan →
+          </button>
+        </div>
+
+        <!-- Alur Prosedur -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <h3 class="font-bold text-slate-800 text-base mb-4 flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-blue-600"></i>
+            <span>Alur Penggunaan E-Izin</span>
+          </h3>
+          <ol class="relative border-l-2 border-blue-200 ml-2.5 space-y-5 text-sm">
+            <li class="pl-5 relative">
+              <span class="w-3 h-3 bg-blue-600 rounded-full absolute -left-[7px] top-1.5 ring-4 ring-blue-50"></span>
+              <p class="font-semibold text-slate-800">1. Isi Formulir Digital</p>
+              <p class="text-xs text-slate-500 mt-0.5">Siswa mengisi identitas, alasan, dan waktu keluar untuk mendapatkan Kode Tiket.</p>
+            </li>
+            <li class="pl-5 relative">
+              <span class="w-3 h-3 bg-blue-600 rounded-full absolute -left-[7px] top-1.5 ring-4 ring-blue-50"></span>
+              <p class="font-semibold text-slate-800">2. Verifikasi Guru Piket</p>
+              <p class="text-xs text-slate-500 mt-0.5">Guru Piket memeriksa alasan & mengonfirmasi wali murid, lalu menerbitkan <strong>Gate Pass</strong>.</p>
+            </li>
+            <li class="pl-5 relative">
+              <span class="w-3 h-3 bg-blue-600 rounded-full absolute -left-[7px] top-1.5 ring-4 ring-blue-50"></span>
+              <p class="font-semibold text-slate-800">3. Validasi di Pos Satpam</p>
+              <p class="text-xs text-slate-500 mt-0.5">Tunjukkan QR/Kode Gate Pass di gerbang sekolah untuk dicatat jam keluar aktualnya.</p>
+            </li>
+            <li class="pl-5 relative">
+              <span class="w-3 h-3 bg-emerald-500 rounded-full absolute -left-[7px] top-1.5 ring-4 ring-emerald-50"></span>
+              <p class="font-semibold text-slate-800">4. Lapor Kembali (Jika Kembali)</p>
+              <p class="text-xs text-slate-500 mt-0.5">Siswa yang kembali ke sekolah wajib melapor ke Piket/Satpam untuk menutup status izin.</p>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PANEL GURU PIKET ==================== -->
+    <section id="view-piket" class="tab-view hidden space-y-6">
+      <!-- Statistik Ringkas -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5">
+          <div class="p-3 rounded-xl bg-amber-50 text-amber-600">
+            <i data-lucide="clock" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Menunggu Persetujuan</p>
+            <p id="stat-pending" class="text-2xl font-extrabold text-slate-800">0</p>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5">
+          <div class="p-3 rounded-xl bg-blue-50 text-blue-600">
+            <i data-lucide="ticket" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Gate Pass Aktif</p>
+            <p id="stat-approved" class="text-2xl font-extrabold text-slate-800">0</p>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5">
+          <div class="p-3 rounded-xl bg-indigo-50 text-indigo-600">
+            <i data-lucide="log-out" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Sedang di Luar</p>
+            <p id="stat-out" class="text-2xl font-extrabold text-slate-800">0</p>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5">
+          <div class="p-3 rounded-xl bg-emerald-50 text-emerald-600">
+            <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Selesai / Kembali</p>
+            <p id="stat-done" class="text-2xl font-extrabold text-slate-800">0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Pencarian -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5" id="piket-filters">
+          <button onclick="setPiketFilter('ALL')" data-filter="ALL" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">Semua</button>
+          <button onclick="setPiketFilter('PENDING')" data-filter="PENDING" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Menunggu</button>
+          <button onclick="setPiketFilter('APPROVED')" data-filter="APPROVED" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Disetujui (Belum Keluar)</button>
+          <button onclick="setPiketFilter('OUT')" data-filter="OUT" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Di Luar Sekolah</button>
+          <button onclick="setPiketFilter('RETURNED')" data-filter="RETURNED" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">Selesai</button>
+        </div>
+
+        <div class="relative w-full sm:w-64">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+          <input type="text" id="piket-search" oninput="renderPiketList()" placeholder="Cari nama, kelas, kode..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+      </div>
+
+      <!-- Daftar Permohonan -->
+      <div id="piket-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Diisi oleh JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: GATE PASS & POS SATPAM ==================== -->
+    <section id="view-gatepass" class="tab-view hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Kolom Kiri: Verifikasi Pos Satpam -->
+      <div class="lg:col-span-5 space-y-6">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="p-2 bg-blue-100 text-blue-700 rounded-lg">
+              <i data-lucide="scan-line" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-800">Pos Satpam / Gerbang Utama</h2>
+              <p class="text-xs text-slate-500">Validasi Gate Pass sebelum siswa keluar gerbang</p>
+            </div>
+          </div>
+
+          <form onsubmit="verifyGatePass(event)" class="mt-4 space-y-3">
+            <label class="block text-xs font-semibold text-slate-700">Masukkan Kode Gate Pass / Kode Tiket</label>
+            <div class="flex gap-2">
+              <input type="text" id="satpam-input-code" placeholder="Contoh: GP-8492 atau IZN-1002" class="flex-1 px-3.5 py-2.5 text-sm font-mono uppercase rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition">
+                Cek
+              </button>
+            </div>
+          </form>
+
+          <!-- Daftar Gate Pass Siap Keluar -->
+          <div class="mt-6 pt-5 border-t border-slate-100">
+            <p class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-3">Gate Pass Aktif Hari Ini</p>
+            <div id="satpam-quick-list" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+              <!-- Diisi oleh JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kolom Kanan: Kartu Digital Gate Pass -->
+      <div class="lg:col-span-7 flex flex-col items-center">
+        <div class="w-full max-w-md">
+          <div class="flex items-center justify-between mb-3 no-print">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Pratinjau Kartu Gate Pass Digital</span>
+            <button onclick="window.print()" id="btn-print-pass" disabled class="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+              <span>Cetak Gate Pass</span>
+            </button>
+          </div>
+
+          <!-- Kartu Gate Pass -->
+          <div id="printable-pass" class="bg-white rounded-3xl shadow-lg border border-slate-200 overflow-hidden">
+            <!-- Header Kartu -->
+            <div class="bg-gradient-to-r from-blue-900 via-blue-800 to-blue-900 text-white p-5 text-center relative">
+              <div class="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1 rounded-full text-[11px] font-semibold tracking-wider uppercase mb-2">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-sky-300"></i>
+                <span>Surat Izin Keluar Resmi</span>
+              </div>
+              <h3 class="text-xl font-extrabold tracking-wide">STUDENT GATE PASS</h3>
+              <p class="text-xs text-blue-200 mt-0.5" id="pass-school-date">Tahun Pelajaran 2026/2027</p>
+            </div>
+
+            <!-- Isi Kartu -->
+            <div id="pass-card-body" class="p-6">
+              <div class="text-center py-10 text-slate-400">
+                <i data-lucide="qr-code" class="w-12 h-12 mx-auto mb-2 opacity-40"></i>
+                <p class="text-sm font-medium">Belum ada Gate Pass dipilih</p>
+                <p class="text-xs mt-1">Pilih siswa dari daftar di samping atau setujui izin di Panel Guru Piket.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: REKAP & LAPORAN ==================== -->
+    <section id="view-rekap" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Rekapitulasi Log Perizinan Siswa</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Arsip seluruh pengajuan izin, status persetujuan, dan jam keluar-masuk.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Unduh CSV</span>
+            </button>
+            <button onclick="resetDemoData()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Reset Data Demo</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto mt-4">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase bg-slate-50">
+                <th class="py-3 px-3">Kode</th>
+                <th class="py-3 px-3">Siswa & Kelas</th>
+                <th class="py-3 px-3">Kategori & Alasan</th>
+                <th class="py-3 px-3">Rencana Waktu</th>
+                <th class="py-3 px-3">Log Gerbang</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="rekap-table-body" class="divide-y divide-slate-100 text-xs">
+              <!-- Diisi oleh JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Tolak Izin -->
+  <div id="modal-reject" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <h3 class="text-base font-bold text-slate-800">Tolak Permohonan Izin</h3>
+      <p class="text-xs text-slate-500 mt-1">Berikan alasan penolakan agar siswa mengetahui tindak lanjutnya.</p>
+      <input type="hidden" id="reject-id" />
+      <textarea id="reject-reason" rows="3" placeholder="Contoh: Orang tua belum dapat dihubungi / Jadwal ujian berlangsung..." class="w-full mt-3 px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+      <div class="mt-4 flex justify-end gap-2">
+        <button onclick="closeRejectModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+        <button onclick="confirmReject()" class="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl">Konfirmasi Tolak</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STATE & DATA ====================
+    const STORAGE_KEY = 'e_izin_gatepass_data_v1';
+    let currentFilter = 'ALL';
+    let selectedPassId = null;
+
+    const defaultData = [
+      {
+        id: 'IZN-1001',
+        gatePassCode: 'GP-7821',
+        nama: 'Nabila Putri Azzahra',
+        nis: '20240812',
+        kelas: 'XII F-2',
+        kategori: 'Sakit / Berobat',
+        alasan: 'Demam dan pusing sejak jam pelajaran ke-2, dijemput orang tua ke Puskesmas.',
+        hpWali: '081267891122',
+        jamKeluarRencana: '09:30',
+        jamKembaliRencana: 'Pulang',
+        status: 'OUT',
+        waktuPengajuan: '09:15',
+        waktuDisetujui: '09:22',
+        guruPiket: 'Dra. Hj. Siti Aminah',
+        waktuKeluarAktual: '09:28',
+        waktuKembaliAktual: null,
+        catatanTolak: null
+      },
+      {
+        id: 'IZN-1002',
+        gatePassCode: 'GP-4419',
+        nama: 'Muhammad Rayhan',
+        nis: '20240945',
+        kelas: 'XI F-1',
+        kategori: 'Dispensasi Lomba/Kegiatan',
+        alasan: 'Mengikuti technical meeting Olimpiade Sains tingkat kota di Dinas Pendidikan.',
+        hpWali: '085274119900',
+        jamKeluarRencana: '10:00',
+        jamKembaliRencana: '13:30',
+        status: 'APPROVED',
+        waktuPengajuan: '09:40',
+        waktuDisetujui: '09:45',
+        guruPiket: 'Budi Santoso, S.Pd.',
+        waktuKeluarAktual: null,
+        waktuKembaliAktual: null,
+        catatanTolak: null
+      },
+      {
+        id: 'IZN-1003',
+        gatePassCode: null,
+        nama: 'Keisha Maharani',
+        nis: '20250118',
+        kelas: 'X E-3',
+        kategori: 'Urusan Keluarga',
+        alasan: 'Mengurus berkas perpanjangan paspor bersama ibu di kantor imigrasi.',
+        hpWali: '081363445566',
+        jamKeluarRencana: '10:30',
+        jamKembaliRencana: '13:00',
+        status: 'PENDING',
+        waktuPengajuan: '10:05',
+        waktuDisetujui: null,
+        guruPiket: null,
+        waktuKeluarAktual: null,
+        waktuKembaliAktual: null,
+        catatanTolak: null
+      }
+    ];
+
+    let izinList = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultData;
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(izinList));
+      updateBadgesAndStats();
+    }
+
+    // ==================== INISIALISASI ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      document.getElementById('current-date-badge').textContent = dateStr;
+      document.getElementById('pass-school-date').textContent = dateStr;
+
+      // Set default jam keluar saat ini
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('input-jam-keluar').value = `${hh}:${mm}`;
+
+      updateBadgesAndStats();
+      renderPiketList();
+      renderSatpamQuickList();
+      renderRekapTable();
+
+      // Pilih gate pass pertama yang aktif secara otomatis
+      const firstActive = izinList.find(i => i.status === 'APPROVED' || i.status === 'OUT');
+      if (firstActive) {
+        selectGatePass(firstActive.id);
+      }
+
+      lucide.createIcons();
+    });
+
+    // ==================== NAVIGASI TAB ====================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'text-white', 'shadow-sm', 'font-semibold');
+        btn.classList.add('text-blue-200', 'font-medium');
+      });
+
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      activeBtn.classList.remove('text-blue-200', 'font-medium');
+      activeBtn.classList.add('bg-blue-600', 'text-white', 'shadow-sm', 'font-semibold');
+
+      if (tabName === 'piket') renderPiketList();
+      if (tabName === 'gatepass') renderSatpamQuickList();
+      if (tabName === 'rekap') renderRekapTable();
+      lucide.createIcons();
+    }
+
+    // ==================== FORM PENGAJUAN SISWA ====================
+    function togglePulang() {
+      const isPulang = document.getElementById('check-pulang').checked;
+      const inputKembali = document.getElementById('input-jam-kembali');
+      inputKembali.disabled = isPulang;
+      if (isPulang) inputKembali.value = '';
+    }
+
+    function submitIzin(e) {
+      e.preventDefault();
+      const now = new Date();
+      const timeNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const isPulang = document.getElementById('check-pulang').checked;
+      const jamKembali = isPulang ? 'Pulang' : (document.getElementById('input-jam-kembali').value || 'Pulang');
+
+      const randomNum = Math.floor(1000 + Math.random() * 9000);
+      const newTicket = {
+        id: `IZN-${randomNum}`,
+        gatePassCode: null,
+        nama: document.getElementById('input-nama').value.trim(),
+        nis: document.getElementById('input-nis').value.trim(),
+        kelas: document.getElementById('input-kelas').value,
+        kategori: document.getElementById('input-kategori').value,
+        alasan: document.getElementById('input-alasan').value.trim(),
+        hpWali: document.getElementById('input-hp').value.trim(),
+        jamKeluarRencana: document.getElementById('input-jam-keluar').value,
+        jamKembaliRencana: jamKembali,
+        status: 'PENDING',
+        waktuPengajuan: timeNow,
+        waktuDisetujui: null,
+        guruPiket: null,
+        waktuKeluarAktual: null,
+        waktuKembaliAktual: null,
+        catatanTolak: null
+      };
+
+      izinList.unshift(newTicket);
+      saveData();
+
+      // Tampilkan kotak tiket terbaru
+      document.getElementById('latest-ticket-box').classList.remove('hidden');
+      document.getElementById('latest-ticket-code').textContent = newTicket.id;
+
+      e.target.reset();
+      document.getElementById('input-jam-kembali').disabled = false;
+      showToast(`Permohonan ${newTicket.id} berhasil dikirim!`, 'success');
+      lucide.createIcons();
+    }
+
+    function copyLatestCode() {
+      const code = document.getElementById('latest-ticket-code').textContent;
+      navigator.clipboard.writeText(code);
+      showToast(`Kode ${code} disalin ke clipboard`, 'info');
+    }
+
+    // ==================== PANEL GURU PIKET ====================
+    function updateBadgesAndStats() {
+      const pending = izinList.filter(i => i.status === 'PENDING').length;
+      const approved = izinList.filter(i => i.status === 'APPROVED').length;
+      const out = izinList.filter(i => i.status === 'OUT').length;
+      const done = izinList.filter(i => i.status === 'RETURNED').length;
+
+      document.getElementById('badge-pending').textContent = pending;
+      document.getElementById('stat-pending').textContent = pending;
+      document.getElementById('stat-approved').textContent = approved;
+      document.getElementById('stat-out').textContent = out;
+      document.getElementById('stat-done').textContent = done;
+    }
+
+    function setPiketFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === filter) {
+          btn.classList.remove('bg-slate-100', 'text-slate-600');
+          btn.classList.add('bg-blue-600', 'text-white');
+        } else {
+          btn.classList.remove('bg-blue-600', 'text-white');
+          btn.classList.add('bg-slate-100', 'text-slate-600');
+        }
+      });
+      renderPiketList();
+    }
+
+    function getStatusBadge(status) {
+      const map = {
+        PENDING: '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Menunggu Piket</span>',
+        APPROVED: '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800">Gate Pass Terbit</span>',
+        OUT: '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800">Di Luar Sekolah</span>',
+        RETURNED: '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Selesai / Kembali</span>',
+        REJECTED: '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Ditolak</span>'
+      };
+      return map[status] || status;
+    }
+
+    function renderPiketList() {
+      const container = document.getElementById('piket-list');
+      const query = document.getElementById('piket-search').value.toLowerCase();
+
+      const filtered = izinList.filter(item => {
+        const matchFilter = currentFilter === 'ALL' || item.status === currentFilter;
+        const matchQuery = item.nama.toLowerCase().includes(query) ||
+                           item.kelas.toLowerCase().includes(query) ||
+                           item.id.toLowerCase().includes(query) ||
+                           (item.gatePassCode && item.gatePassCode.toLowerCase().includes(query));
+        return matchFilter && matchQuery;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400">
+            <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+            <p class="text-sm font-medium">Tidak ada data perizinan yang sesuai filter.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">${item.id}</span>
+                  ${item.gatePassCode ? `<span class="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">${item.gatePassCode}</span>` : ''}
+                </div>
+                <h3 class="font-bold text-slate-800 text-base mt-1.5">${item.nama}</h3>
+                <p class="text-xs text-slate-500">Kelas <strong>${item.kelas}</strong> • NIS ${item.nis}</p>
+              </div>
+              ${getStatusBadge(item.status)}
+            </div>
+
+            <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 border border-slate-100">
+              <div class="flex justify-between">
+                <span class="text-slate-500">Kategori:</span>
+                <span class="font-semibold text-slate-700">${item.kategori}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Waktu Izin:</span>
+                <span class="font-semibold text-slate-700">${item.jamKeluarRencana} → ${item.jamKembaliRencana}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Kontak Wali:</span>
+                <span class="font-semibold text-blue-700">${item.hpWali}</span>
+              </div>
+              <div class="pt-1.5 border-t border-slate-200/70">
+                <span class="text-slate-500 block mb-0.5">Alasan:</span>
+                <p class="text-slate-700 leading-relaxed">${item.alasan}</p>
+              </div>
+              ${item.catatanTolak ? `
+                <div class="pt-1.5 border-t border-rose-200 text-rose-700">
+                  <strong>Alasan Penolakan:</strong> ${item.catatanTolak}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400">Diajukan pukul ${item.waktuPengajuan}</span>
+            <div class="flex items-center gap-2">
+              ${item.status === 'PENDING' ? `
+                <button onclick="openRejectModal('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition">
+                  Tolak
+                </button>
+                <button onclick="approveIzin('${item.id}')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition flex items-center gap-1">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                  <span>Setujui & Terbitkan Pass</span>
+                </button>
+              ` : ''}
+              ${(item.status === 'APPROVED' || item.status === 'OUT') ? `
+                <button onclick="viewPass('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition flex items-center gap-1">
+                  <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                  <span>Lihat Gate Pass</span>
+                </button>
+              ` : ''}
+              ${item.status === 'OUT' && item.jamKembaliRencana !== 'Pulang' ? `
+                <button onclick="markReturned('${item.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition">
+                  Catat Kembali
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function approveIzin(id) {
+      const item = izinList.find(i => i.id === id);
+      if (!item) return;
+
+      const now = new Date();
+      const timeNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const gpCode = `GP-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      item.status = 'APPROVED';
+      item.gatePassCode = gpCode;
+      item.waktuDisetujui = timeNow;
+      item.guruPiket = 'Guru Piket Bertugas';
+
+      saveData();
+      renderPiketList();
+      showToast(`Izin disetujui! Kode Gate Pass: ${gpCode}`, 'success');
+    }
+
+    function openRejectModal(id) {
+      document.getElementById('reject-id').value = id;
+      document.getElementById('reject-reason').value = '';
+      const modal = document.getElementById('modal-reject');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRejectModal() {
+      const modal = document.getElementById('modal-reject');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmReject() {
+      const id = document.getElementById('reject-id').value;
+      const reason = document.getElementById('reject-reason').value.trim() || 'Tidak memenuhi syarat perizinan.';
+      const item = izinList.find(i => i.id === id);
+      if (item) {
+        item.status = 'REJECTED';
+        item.catatanTolak = reason;
+        saveData();
+        renderPiketList();
+        showToast(`Permohonan ${id} ditolak.`, 'error');
+      }
+      closeRejectModal();
+    }
+
+    // ==================== GATE PASS & SATPAM ====================
+    function viewPass(id) {
+      switchTab('gatepass');
+      selectGatePass(id);
+    }
+
+    function renderSatpamQuickList() {
+      const container = document.getElementById('satpam-quick-list');
+      const activeList = izinList.filter(i => i.status === 'APPROVED' || i.status === 'OUT');
+
+      if (activeList.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Tidak ada Gate Pass aktif saat ini.</p>`;
+        return;
+      }
+
+      container.innerHTML = activeList.map(item => `
+        <div onclick="selectGatePass('${item.id}')" class="p-3 rounded-xl border ${selectedPassId === item.id ? 'border-blue-500 bg-blue-50/70' : 'border-slate-200 hover:bg-slate-50'} cursor-pointer transition flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-xs font-bold text-blue-800">${item.gatePassCode}</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded font-semibold ${item.status === 'OUT' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}">
+                ${item.status === 'OUT' ? 'Sudah Keluar' : 'Siap Keluar'}
+              </span>
+            </div>
+            <p class="text-xs font-bold text-slate-800 mt-0.5">${item.nama} (${item.kelas})</p>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function generatePseudoQR(code) {
+      // Membuat pola SVG QR unik berdasarkan string kode
+      let hash = 0;
+      for (let i = 0; i < code.length; i++) {
+        hash = ((hash << 5) - hash) + code.charCodeAt(i);
+        hash |= 0;
+      }
+      let rects = '';
+      const size = 7;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const isCorner = (r < 2 && c < 2) || (r < 2 && c > 4) || (r > 4 && c < 2);
+          const bit = ((Math.abs(hash + r * 13 + c * 7) % 3) === 0);
+          if (isCorner || bit) {
+            rects += `<rect x="${c * 12 + 8}" y="${r * 12 + 8}" width="10" height="10" rx="2" fill="#1e3a8a"/>`;
+          }
+        }
+      }
+      return `<svg viewBox="0 0 100 100" class="w-24 h-24 mx-auto bg-white p-1.5 rounded-xl border border-slate-200">${rects}</svg>`;
+    }
+
+    function selectGatePass(id) {
+      selectedPassId = id;
+      renderSatpamQuickList();
+      const item = izinList.find(i => i.id === id);
+      const body = document.getElementById('pass-card-body');
+      const btnPrint = document.getElementById('btn-print-pass');
+
+      if (!item || !item.gatePassCode) {
+        btnPrint.disabled = true;
+        return;
+      }
+
+      btnPrint.disabled = false;
+
+      let actionArea = '';
+      if (item.status === 'APPROVED') {
+        actionArea = `
+          <button onclick="checkoutStudent('${item.id}')" class="no-print mt-5 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span>Validasi Satpam: Catat Siswa Keluar</span>
+          </button>
+        `;
+      } else if (item.status === 'OUT') {
+        actionArea = `
+          <div class="mt-4 bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-center">
+            <p class="text-xs font-bold text-indigo-800">TELAH DIVERIFIKASI POS SATPAM</p>
+            <p class="text-[11px] text-indigo-600 mt-0.5">Keluar Gerbang Pukul <strong>${item.waktuKeluarAktual} WIB</strong></p>
+            ${item.jamKembaliRencana !== 'Pulang' ? `
+              <button onclick="markReturned('${item.id}')" class="no-print mt-2.5 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-3 rounded-lg text-xs transition">
+                Konfirmasi Siswa Kembali ke Sekolah
+              </button>
+            ` : `<span class="inline-block mt-1.5 text-[10px] font-bold uppercase tracking-wider bg-indigo-200/70 text-indigo-900 px-2 py-0.5 rounded">Izin Pulang (Tidak Kembali)</span>`}
+          </div>
+        `;
+      } else if (item.status === 'RETURNED') {
+        actionArea = `
+          <div class="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
+            <p class="text-xs font-bold text-emerald-800">IZIN SELESAI • SISWA TELAH KEMBALI</p>
+            <p class="text-[11px] text-emerald-600 mt-0.5">Keluar: ${item.waktuKeluarAktual} • Kembali: ${item.waktuKembaliAktual}</p>
+          </div>
+        `;
+      }
+
+      body.innerHTML = `
+        <div class="text-center border-b border-dashed border-slate-300 pb-4">
+          ${generatePseudoQR(item.gatePassCode)}
+          <p class="font-mono text-2xl font-extrabold text-blue-900 tracking-widest mt-2">${item.gatePassCode}</p>
+          <p class="text-[11px] text-slate-400">Ref Tiket: ${item.id}</p>
+        </div>
+
+        <div class="py-4 space-y-2.5 text-xs">
+          <div class="flex justify-between">
+            <span class="text-slate-500">Nama Siswa</span>
+            <span class="font-bold text-slate-900 text-sm">${item.nama}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Kelas / NIS</span>
+            <span class="font-semibold text-slate-800">${item.kelas} (${item.nis})</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Keperluan</span>
+            <span class="font-semibold text-blue-700">${item.kategori}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Jadwal Izin</span>
+            <span class="font-semibold text-slate-800">${item.jamKeluarRencana} s.d. ${item.jamKembaliRencana}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Disetujui Oleh</span>
+            <span class="font-semibold text-slate-800">${item.guruPiket} (${item.waktuDisetujui})</span>
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100 mt-2">
+            <span class="text-[11px] text-slate-400 block">Keterangan:</span>
+            <p class="text-slate-700 font-medium mt-0.5">${item.alasan}</p>
+          </div>
+        </div>
+
+        ${actionArea}
+      `;
+      lucide.createIcons();
+    }
+
+    function verifyGatePass(e) {
+      e.preventDefault();
+      const code = document.getElementById('satpam-input-code').value.trim().toUpperCase();
+      if (!code) return;
+
+      const found = izinList.find(i =>
+        (i.gatePassCode && i.gatePassCode.toUpperCase() === code) ||
+        i.id.toUpperCase() === code
+      );
+
+      if (!found) {
+        showToast(`Kode "${code}" tidak ditemukan!`, 'error');
+        return;
+      }
+
+      if (found.status === 'PENDING') {
+        showToast(`Tiket ${found.id} BELUM disetujui Guru Piket! Siswa dilarang keluar.`, 'error');
+        return;
+      }
+
+      if (found.status === 'REJECTED') {
+        showToast(`Permohonan ${found.id} DITOLAK oleh Guru Piket!`, 'error');
+        return;
+      }
+
+      selectGatePass(found.id);
+      showToast(`Gate Pass ${found.gatePassCode} valid atas nama ${found.nama}`, 'success');
+    }
+
+    function checkoutStudent(id) {
+      const item = izinList.find(i => i.id === id);
+      if (!item) return;
+
+      const now = new Date();
+      const timeNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      item.status = 'OUT';
+      item.waktuKeluarAktual = timeNow;
+
+      saveData();
+      selectGatePass(id);
+      renderPiketList();
+      showToast(`${item.nama} tercatat keluar gerbang pukul ${timeNow}`, 'info');
+    }
+
+    function markReturned(id) {
+      const item = izinList.find(i => i.id === id);
+      if (!item) return;
+
+      const now = new Date();
+      const timeNow = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      item.status = 'RETURNED';
+      item.waktuKembaliAktual = timeNow;
+
+      saveData();
+      if (selectedPassId === id) selectGatePass(id);
+      renderPiketList();
+      renderSatpamQuickList();
+      showToast(`${item.nama} telah kembali ke sekolah pukul ${timeNow}`, 'success');
+    }
+
+    // ==================== REKAP & EXPORT ====================
+    function renderRekapTable() {
+      const tbody = document.getElementById('rekap-table-body');
+      tbody.innerHTML = izinList.map(item => `
+        <tr class="hover:bg-slate-50/80">
+          <td class="py-3 px-3 font-mono font-bold text-blue-800">
+            ${item.id}
+            ${item.gatePassCode ? `<div class="text-[11px] text-emerald-700">${item.gatePassCode}</div>` : ''}
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-bold text-slate-800">${item.nama}</div>
+            <div class="text-slate-500">${item.kelas} • NIS ${item.nis}</div>
+          </td>
+          <td class="py-3 px-3 max-w-xs">
+            <span class="font-semibold text-slate-700">${item.kategori}</span>
+            <p class="text-slate-500 truncate" title="${item.alasan}">${item.alasan}</p>
+          </td>
+          <td class="py-3 px-3 font-medium text-slate-700">
+            ${item.jamKeluarRencana} - ${item.jamKembaliRencana}
+          </td>
+          <td class="py-3 px-3 text-slate-600">
+            <div>Keluar: <strong>${item.waktuKeluarAktual || '-'}</strong></div>
+            <div>Kembali: <strong>${item.waktuKembaliAktual || '-'}</strong></div>
+          </td>
+          <td class="py-3 px-3">${getStatusBadge(item.status)}</td>
+          <td class="py-3 px-3 text-right">
+            ${item.gatePassCode ? `
+              <button onclick="viewPass('${item.id}')" class="text-blue-600 hover:underline font-semibold">Pass</button>
+            ` : '-'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function exportCSV() {
+      const headers = ['Kode Tiket', 'Kode Gate Pass', 'Nama', 'NIS', 'Kelas', 'Kategori', 'Alasan', 'HP Wali', 'Rencana Keluar', 'Rencana Kembali', 'Aktual Keluar', 'Aktual Kembali', 'Status'];
+      const rows = izinList.map(i => [
+        i.id, i.gatePassCode || '-', `"${i.nama}"`, i.nis, i.kelas, `"${i.kategori}"`,
+        `"${i.alasan.replace(/"/g, '""')}"`, i.hpWali, i.jamKeluarRencana, i.jamKembaliRencana,
+        i.waktuKeluarAktual || '-', i.waktuKembaliAktual || '-', i.status
+      ]);
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `rekap_e_izin_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('Laporan CSV berhasil diunduh', 'success');
+    }
+
+    function resetDemoData() {
+      if (confirm('Kembalikan data ke contoh awal?')) {
+        izinList = JSON.parse(JSON.stringify(defaultData));
+        saveData();
+        renderPiketList();
+        renderSatpamQuickList();
+        renderRekapTable();
+        showToast('Data demo berhasil direset', 'info');
+      }
+    }
+
+    // ==================== TOAST HELPER ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const toast = document.createElement('div');
+      toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300 pointer-events-auto`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+  </script>
+</body>
+</html>
